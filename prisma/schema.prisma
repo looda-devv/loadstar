@@ -1,0 +1,111 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+
+  users        User[]
+  criticalZones CriticalZone[]
+  powerAssets  PowerAsset[]
+  outageEvents OutageEvent[]
+}
+
+model User {
+  id        String       @id @default(cuid())
+  name      String
+  email     String       @unique
+  password  String
+  role      String       @default("admin") // admin | operator
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+}
+
+/// A part of the operation that needs power priority — cold room, incubators, irrigation, etc.
+model CriticalZone {
+  id                 String       @id @default(cuid())
+  orgId              String
+  org                Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name               String
+  description        String?
+  maxSafeOutageHours Float
+  priority           String       @default("high") // critical | high | medium
+  createdAt          DateTime     @default(now())
+
+  impacts ZoneImpact[]
+
+  @@index([orgId])
+}
+
+/// Generators, solar/battery systems, or other backup power sources
+model PowerAsset {
+  id              String       @id @default(cuid())
+  orgId           String
+  org             Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  name            String
+  type            String       // generator | solar | battery | other
+  capacityKw      Float?
+  fuelType        String?      // diesel | petrol | n/a
+  status          String       @default("standby") // standby | running | faulty | offline
+  lastServiceDate DateTime?
+  notes           String?
+  createdAt       DateTime     @default(now())
+
+  fuelLogs FuelLog[]
+
+  @@index([orgId])
+}
+
+model FuelLog {
+  id           String     @id @default(cuid())
+  powerAssetId String
+  powerAsset   PowerAsset @relation(fields: [powerAssetId], references: [id], onDelete: Cascade)
+  date         DateTime
+  changeLitres Float      // negative = consumed while running, positive = refuelled
+  runtimeHours Float?
+  reason       String?
+  createdAt    DateTime   @default(now())
+
+  @@index([powerAssetId])
+}
+
+/// A single power outage — load shedding, fault, or planned maintenance
+model OutageEvent {
+  id        String       @id @default(cuid())
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  cause     String       @default("load_shedding") // load_shedding | fault | planned_maintenance | other
+  stage     Int?         // South African load shedding stage, 1-8, if known
+  startTime DateTime
+  endTime   DateTime?    // null while the outage is ongoing
+  notes     String?
+  createdAt DateTime     @default(now())
+
+  impacts ZoneImpact[]
+
+  @@index([orgId])
+}
+
+/// Records how a specific critical zone was affected by a specific outage
+model ZoneImpact {
+  id                String       @id @default(cuid())
+  outageEventId     String
+  outageEvent       OutageEvent  @relation(fields: [outageEventId], references: [id], onDelete: Cascade)
+  criticalZoneId    String
+  criticalZone      CriticalZone @relation(fields: [criticalZoneId], references: [id], onDelete: Cascade)
+  exceededSafeLimit Boolean      @default(false)
+  estimatedLoss     Float?
+  notes             String?
+  createdAt         DateTime     @default(now())
+
+  @@index([outageEventId])
+  @@index([criticalZoneId])
+}
