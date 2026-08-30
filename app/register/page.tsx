@@ -4,6 +4,26 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AuthShell from "@/components/AuthShell";
+import FormError from "@/components/ui/FormError";
+import PasswordInput from "@/components/ui/PasswordInput";
+import Spinner from "@/components/ui/Spinner";
+import { errorMessage } from "@/lib/api";
+
+/** Rough strength signal — length first, then variety. Mirrors the 8-char API rule. */
+function scorePassword(value: string) {
+  if (!value) return 0;
+  let score = 0;
+  if (value.length >= 8) score++;
+  if (value.length >= 12) score++;
+  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score++;
+  if (/\d/.test(value) && /[^\w\s]/.test(value)) score++;
+  return Math.min(4, score);
+}
+
+const strengthLabels = ["Too short", "Weak", "Fair", "Good", "Strong"];
+const strengthColors = ["bg-grid-line", "bg-live", "bg-signal", "bg-signal", "bg-online"];
+const strengthText = ["text-mist-faint", "text-live", "text-signal", "text-signal", "text-online"];
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -14,97 +34,131 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const strength = scorePassword(password);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setLoading(true);
 
-    const res = await fetch("/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orgName, name, email, password }),
-    });
-    const data = await res.json();
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orgName, name, email, password }),
+      });
+      const data = await res.json().catch(() => null);
 
-    if (!res.ok) {
-      setError(data.error || "Something went wrong.");
+      if (!res.ok) {
+        setError(data?.error || "Something went wrong.");
+        setLoading(false);
+        return;
+      }
+
+      const signInRes = await signIn("credentials", { email, password, redirect: false });
+      if (signInRes?.error) {
+        // Account exists now, so send them to log in rather than stranding them here.
+        router.push("/login");
+        return;
+      }
+      router.push("/dashboard");
+      router.refresh();
+    } catch (err) {
+      setError(errorMessage(err, "Could not reach the server. Check your connection."));
       setLoading(false);
-      return;
     }
-
-    const signInRes = await signIn("credentials", { email, password, redirect: false });
-    setLoading(false);
-    if (signInRes?.error) {
-      router.push("/login");
-      return;
-    }
-    router.push("/dashboard");
-    router.refresh();
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm">
-        <div className="text-center mb-6">
-          <Link href="/" className="inline-flex items-center gap-2">
-            <div className="h-8 w-8 rounded-md bg-signal flex items-center justify-center text-grid font-display font-bold text-lg">
-              L
-            </div>
-            <span className="font-display font-bold text-lg tracking-wide">LOADSTAR</span>
+    <AuthShell
+      title="Create your account"
+      subtitle="One account for your whole operation."
+      footer={
+        <>
+          Already have an account?{" "}
+          <Link href="/login" className="font-medium text-signal transition-colors hover:text-signal-bright hover:underline">
+            Log in
           </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="label" htmlFor="orgName">
+            Farm / company name
+          </label>
+          <input
+            id="orgName"
+            required
+            autoComplete="organization"
+            className="input"
+            value={orgName}
+            onChange={(e) => setOrgName(e.target.value)}
+            placeholder="e.g. Dzunde Foods"
+          />
         </div>
-        <div className="panel p-6">
-          <h1 className="text-xl font-display font-bold tracking-wide mb-4">Create your account</h1>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="label">Farm / company name</label>
-              <input
-                required
-                className="input"
-                value={orgName}
-                onChange={(e) => setOrgName(e.target.value)}
-                placeholder="e.g. Dzunde Foods"
-              />
-            </div>
-            <div>
-              <label className="label">Your name</label>
-              <input required className="input" value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div>
-              <label className="label">Email</label>
-              <input
-                type="email"
-                required
-                className="input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-            <div>
-              <label className="label">Password</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                className="input"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <p className="text-xs text-mist-faint mt-1">At least 8 characters.</p>
-            </div>
-            {error && <p className="text-sm text-live">{error}</p>}
-            <button type="submit" disabled={loading} className="btn-primary w-full">
-              {loading ? "Creating account..." : "Create account"}
-            </button>
-          </form>
-          <p className="mt-4 text-sm text-center text-mist-dim">
-            Already have an account?{" "}
-            <Link href="/login" className="text-signal font-medium hover:underline">
-              Log in
-            </Link>
-          </p>
+        <div>
+          <label className="label" htmlFor="name">
+            Your name
+          </label>
+          <input
+            id="name"
+            required
+            autoComplete="name"
+            className="input"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </div>
-      </div>
-    </main>
+        <div>
+          <label className="label" htmlFor="email">
+            Email
+          </label>
+          <input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            className="input"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="password">
+            Password
+          </label>
+          <PasswordInput
+            value={password}
+            onChange={setPassword}
+            minLength={8}
+            autoComplete="new-password"
+          />
+
+          <div className="mt-2 flex items-center gap-2">
+            <div className="flex flex-1 gap-1">
+              {[0, 1, 2, 3].map((i) => (
+                <span
+                  key={i}
+                  className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                    password && i < strength ? strengthColors[strength] : "bg-grid-line"
+                  }`}
+                />
+              ))}
+            </div>
+            <span className={`w-16 text-right font-mono text-[10px] uppercase tracking-wide ${strengthText[strength]}`}>
+              {password ? strengthLabels[strength] : "8+ chars"}
+            </span>
+          </div>
+        </div>
+
+        {error && <FormError message={error} />}
+
+        <button type="submit" disabled={loading} className="btn-primary w-full">
+          {loading && <Spinner />}
+          {loading ? "Creating account..." : "Create account"}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

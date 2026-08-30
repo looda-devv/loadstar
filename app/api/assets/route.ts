@@ -19,7 +19,8 @@ export async function GET() {
   const assets = await prisma.powerAsset.findMany({
     where: { orgId: session.user.orgId },
     orderBy: { name: "asc" },
-    include: { fuelLogs: { orderBy: { date: "desc" }, take: 1 } },
+    // The UI shows a running fuel balance and recent history, so one log isn't enough.
+    include: { fuelLogs: { orderBy: { date: "desc" }, take: 50 } },
   });
   return NextResponse.json(assets);
 }

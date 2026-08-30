@@ -3,33 +3,135 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply bg-grid text-mist font-body;
+  :root {
+    --grid: #0D1117;
+    --signal: #F4C430;
+    --live: #E5484D;
+    --online: #3DD68C;
   }
+
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-grid text-mist font-body antialiased;
+    /* Faint blueprint grid — the "grid monitor" identity, always underfoot. */
+    background-image:
+      linear-gradient(rgba(44, 53, 66, 0.35) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(44, 53, 66, 0.35) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-attachment: fixed;
+  }
+
   h1, h2, h3, h4 {
     @apply font-display;
   }
+
   ::selection {
-    background: #F4C430;
-    color: #10141B;
+    background: var(--signal);
+    color: var(--grid);
+  }
+
+  /* Keyboard focus is visible everywhere; mouse clicks stay clean. */
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0D1117;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2C3542;
+    border-radius: 6px;
+    border: 2px solid #0D1117;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #394454;
+  }
+
+  /* Dark-native form controls, so date/number pickers don't render white. */
+  input, select, textarea {
+    color-scheme: dark;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+    filter: invert(0.7) sepia(1) saturate(4) hue-rotate(5deg);
+    cursor: pointer;
   }
 }
 
 @layer components {
+  /* ---------- Buttons ---------- */
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-md bg-signal px-4 py-2 text-sm font-semibold text-grid hover:bg-signal-dim transition disabled:opacity-40 disabled:cursor-not-allowed;
+    @apply relative inline-flex items-center justify-center gap-2 overflow-hidden rounded-md bg-signal px-4 py-2 text-sm font-semibold text-grid
+           transition-all duration-200 hover:bg-signal-bright hover:shadow-glow-signal active:scale-[0.97]
+           disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:active:scale-100;
+  }
+  /* Light sweeps across the button on hover. */
+  .btn-primary::after {
+    content: "";
+    @apply pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/30;
+    /* Parked well clear of the left edge — at -120% the skewed top corner can
+       peek back into a narrow button before the sweep starts. */
+    transform: translateX(-160%) skewX(-20deg);
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-md border border-grid-line bg-transparent px-4 py-2 text-sm font-semibold text-mist hover:border-signal hover:text-signal transition;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-grid-line bg-grid-panel/60 px-4 py-2 text-sm font-semibold text-mist
+           transition-all duration-200 hover:border-signal hover:text-signal hover:bg-grid-raised active:scale-[0.97]
+           disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-live/40 bg-live/10 px-4 py-2 text-sm font-semibold text-live
+           transition-all duration-200 hover:bg-live hover:text-grid hover:shadow-glow-live active:scale-[0.97]
+           disabled:opacity-40 disabled:cursor-not-allowed;
   }
   .btn-ghost {
-    @apply text-xs font-semibold uppercase tracking-wide text-mist-dim hover:text-signal transition;
+    @apply inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-mist-dim
+           transition-colors duration-200 hover:text-signal disabled:opacity-40;
   }
+  /* Arrow in a ghost link nudges forward on hover. */
+  .btn-ghost .arrow {
+    @apply inline-block transition-transform duration-200;
+  }
+  .btn-ghost:hover .arrow {
+    transform: translateX(3px);
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-md text-mist-faint
+           transition-all duration-200 hover:bg-grid-raised hover:text-mist active:scale-90;
+  }
+
+  /* ---------- Surfaces ---------- */
   .panel {
-    @apply rounded-lg border border-grid-line bg-grid-panel;
+    @apply relative rounded-xl border border-grid-line bg-grid-panel/90 shadow-panel backdrop-blur-sm;
   }
+  /* Interactive cards rise slightly and warm their border on hover. */
+  .panel-interactive {
+    @apply transition-all duration-300 hover:-translate-y-0.5 hover:border-signal/50 hover:shadow-lift;
+  }
+  .panel-live {
+    @apply border-live/50;
+  }
+  .panel-online {
+    @apply border-online/40;
+  }
+
+  /* ---------- Forms ---------- */
   .input {
-    @apply w-full rounded-md border border-grid-line bg-grid px-3 py-2 text-sm text-mist placeholder:text-mist-faint focus:outline-none focus:ring-1 focus:ring-signal focus:border-signal;
+    @apply w-full rounded-md border border-grid-line bg-grid/80 px-3 py-2 text-sm text-mist
+           transition-all duration-200 placeholder:text-mist-faint
+           hover:border-grid-glow focus:outline-none focus:border-signal focus:ring-2 focus:ring-signal/25;
   }
   .label {
     @apply block text-xs font-semibold uppercase tracking-wide text-mist-dim mb-1.5;
@@ -37,26 +139,69 @@
   .eyebrow {
     @apply text-xs font-mono uppercase tracking-[0.2em] text-signal;
   }
-
-  /* Signature: LCD-style digital readout, for live outage duration */
-  .lcd {
-    @apply font-mono tabular-nums tracking-widest;
-    text-shadow: 0 0 12px currentColor;
+  /* Custom checkbox with a spring-in tick. */
+  .checkbox {
+    @apply relative h-5 w-5 shrink-0 cursor-pointer appearance-none rounded border border-grid-line bg-grid
+           transition-all duration-200 hover:border-signal
+           checked:border-signal checked:bg-signal;
+  }
+  .checkbox::after {
+    content: "";
+    @apply absolute left-1.5 top-0.5 h-2.5 w-1.5 rotate-45 border-b-2 border-r-2 border-grid opacity-0;
+    transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    transform: rotate(45deg) scale(0.4);
+  }
+  .checkbox:checked::after {
+    @apply opacity-100;
+    transform: rotate(45deg) scale(1);
   }
 
-  /* Signature: load shedding stage indicator, like signal bars */
+  /* ---------- Badges ---------- */
+  .badge {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide;
+  }
+  .badge-live {
+    @apply border-live/40 bg-live/10 text-live;
+  }
+  .badge-online {
+    @apply border-online/40 bg-online/10 text-online;
+  }
+  .badge-signal {
+    @apply border-signal/40 bg-signal/10 text-signal;
+  }
+  .badge-neutral {
+    @apply border-grid-line bg-grid-raised text-mist-dim;
+  }
+
+  /* ---------- Signature: LCD-style digital readout ---------- */
+  .lcd {
+    @apply font-mono tabular-nums tracking-widest;
+    text-shadow: 0 0 12px currentColor, 0 0 32px currentColor;
+  }
+  /* Ghost segments behind the digits, like a real seven-segment display. */
+  .lcd-shell {
+    @apply relative inline-block;
+  }
+  .lcd-ghost {
+    @apply pointer-events-none absolute inset-0 select-none opacity-[0.07];
+  }
+
+  /* ---------- Signature: load shedding stage bars ---------- */
   .stage-bars {
     @apply inline-flex items-end gap-0.5 h-4;
   }
   .stage-bar {
-    @apply w-1.5 rounded-sm bg-grid-line;
+    @apply w-1.5 rounded-sm bg-grid-line origin-bottom;
+    transition: background-color 0.3s ease, box-shadow 0.3s ease;
   }
   .stage-bar.filled {
     @apply bg-signal;
+    box-shadow: 0 0 8px rgba(244, 196, 48, 0.6);
   }
 
+  /* ---------- Status dots ---------- */
   .status-dot {
-    @apply inline-block h-2 w-2 rounded-full;
+    @apply relative inline-block h-2 w-2 shrink-0 rounded-full;
   }
   .status-dot.online {
     @apply bg-online;
@@ -66,14 +211,101 @@
     @apply bg-live;
     box-shadow: 0 0 0 3px rgba(229, 72, 77, 0.18);
   }
-
-  @media (prefers-reduced-motion: no-preference) {
-    .status-dot.out {
-      animation: pulse-live 1.6s ease-in-out infinite;
-    }
+  .status-dot.idle {
+    @apply bg-mist-faint;
+    box-shadow: 0 0 0 3px rgba(101, 112, 129, 0.15);
   }
-  @keyframes pulse-live {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.45; }
+  /* Expanding ring — a radar ping on the live dot. */
+  .status-dot.out::before {
+    content: "";
+    @apply absolute inset-0 rounded-full bg-live;
+  }
+
+  /* ---------- Skeletons ---------- */
+  .skeleton {
+    @apply relative overflow-hidden rounded-md bg-grid-raised;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  }
+
+  /* ---------- Landing page atmosphere ---------- */
+  .aurora {
+    @apply pointer-events-none absolute inset-0 -z-10 overflow-hidden;
+  }
+  .aurora::before,
+  .aurora::after {
+    content: "";
+    @apply absolute rounded-full blur-[100px];
+  }
+  .aurora::before {
+    @apply h-[420px] w-[420px] bg-signal/[0.10];
+    top: -140px;
+    right: -80px;
+  }
+  .aurora::after {
+    @apply h-[380px] w-[380px] bg-live/[0.07];
+    bottom: -160px;
+    left: -100px;
+  }
+
+  .divider {
+    @apply h-px w-full border-0 bg-gradient-to-r from-transparent via-grid-line to-transparent;
+  }
+}
+
+@layer utilities {
+  /* Stagger helper: set --d on a child to delay its entrance. */
+  .stagger > * {
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* ---------- Motion ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .btn-primary:hover::after {
+    animation: sweep 0.7s ease-out;
+  }
+  .status-dot.out {
+    animation: pulse-live 1.6s ease-in-out infinite;
+  }
+  .status-dot.out::before {
+    animation: ping-out 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  .skeleton::after {
+    animation: shimmer 1.6s infinite;
+  }
+  .lcd-blink {
+    animation: blink 1s step-end infinite;
+  }
+}
+
+@keyframes toast-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes ping-out {
+  0% { opacity: 0.5; transform: scale(1); }
+  80%, 100% { opacity: 0; transform: scale(2.6); }
+}
+
+/* Anyone who asks for less motion gets a still, fully-usable interface. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  body {
+    background-attachment: scroll;
   }
 }
